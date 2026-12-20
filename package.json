@@ -1,0 +1,67 @@
+{
+  "type": "module",
+  "main": "src/host.js",
+  "exports": {
+    ".": "./src/host.js",
+    "./client": "./dist/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin"
+  ],
+  "license": "MIT",
+  "name": "dsh-meddevice-workbench",
+  "version": "2.2.0",
+  "description": "医疗器械工作台 · 研发、注册、质量、临床与全生命周期资料",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "build": "node scripts/build.mjs"
+  },
+  "files": [
+    "src/*.js",
+    "src/*.py",
+    "knowledge/official.json.gz",
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "cordis.patch.yml"
+  ],
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "lucide-react": "0.468.0",
+    "docx": "9.5.1",
+    "marked": "15.0.12",
+    "dompurify": "3.2.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huiikeung/meddevice-workbench.git"
+  },
+  "homepage": "https://github.com/huiikeung/meddevice-workbench#readme",
+  "bugs": {
+    "url": "https://github.com/huiikeung/meddevice-workbench/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

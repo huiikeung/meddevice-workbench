@@ -1,0 +1,6 @@
+{
+  "name": "meddevice",
+  "version": "1.0.0",
+  "description": "医疗器械全生命周期资料、模板和审评案例检索",
+  "skills": "./skills/"
+}
