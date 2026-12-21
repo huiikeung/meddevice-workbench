@@ -25,7 +25,7 @@
   ],
   "license": "MIT",
   "name": "dsh-meddevice-workbench",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "医疗器械工作台 · 研发、注册、质量、临床与全生命周期资料",
   "engines": {
     "node": ">=22.13"
@@ -38,12 +38,15 @@
     "src/*.js",
     "src/*.py",
     "knowledge/official.json.gz",
+    "knowledge/device-standards.json.gz",
+    "knowledge/nidc.json.gz",
     "dist",
     "LICENSE",
     "NOTICE",
     "cordis.patch.yml"
   ],
   "devDependencies": {
+    "buffer": "6.0.3",
     "esbuild": "0.25.12",
     "react": "18.3.1",
     "react-dom": "18.3.1",

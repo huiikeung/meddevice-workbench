@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react'
-import { Download, Bookmark, ArrowUpRight, Plus } from 'lucide-react'
+import React, { useMemo, useRef, useState } from 'react'
+import { Download, Bookmark, ArrowUpRight, Plus, Settings2, Files } from 'lucide-react'
+import { StandardSpotlight } from './standard-spotlight.jsx'
 import {
   useData,
   Link,
@@ -14,20 +15,15 @@ import {
   fmt,
   MarketSwitch,
   regions,
+  standardPage,
 } from './common.jsx'
-import { regulatoryLinks, marketQueries } from './regulatory-links.js'
+import { regulatoryLinks, standardQueries, standardLinks } from './regulatory-links.js'
+import { ReferenceTitle } from './pharmacopoeia.jsx'
 import { marked as markdown } from 'marked'
 import { forms, formsFor } from './forms.jsx'
 import { OriginBar, Adjust } from './collection.jsx'
 import { ReadingPage } from './reading.jsx'
 import { openOfficial } from './assistant.jsx'
-const regOptions = [
-  '全部',
-  '标准与目录',
-  '法规相关资料',
-  '指导原则与指南',
-  '解读与参考',
-]
 const fileModes = [
   '全部',
   'docx',
@@ -64,6 +60,7 @@ export function Library({
   bookmark,
   marked,
   initialStage,
+  standardSwitch,
   collection,
   manage,
 }) {
@@ -76,27 +73,11 @@ export function Library({
       我的案例: 'mine',
     }[initialStage]
   const template = page === '模板',
-    reg = page === '法规标准',
+    standards = page === standardPage,
     examples = page === '案例'
   const links = regulatoryLinks[market]
-  const shortcuts = reg
-    ? {
-        NMPA: {
-          国家标准: 'https://std.samr.gov.cn/',
-          药监局: 'https://www.nmpa.gov.cn/',
-          器审中心: 'https://www.cmde.org.cn/',
-        },
-        FDA: {
-          '21 CFR': links?.['21 CFR'],
-          认可标准: links?.认可标准,
-          指导文件检索: links?.指导文件检索,
-        },
-        EU: {
-          'EUR-Lex 法规库': links?.['EUR-Lex 法规库'],
-          协调标准: links?.协调标准,
-          'MDCG 指南': links?.['MDCG 指南'],
-        },
-      }[market]
+  const shortcuts = standards
+    ? standardLinks[market]
     : examples
       ? {
           NMPA: {
@@ -119,7 +100,6 @@ export function Library({
     origin,
     folder: initialStage?.folder,
     ocr: initialStage === '待核对' ? initialStage : '',
-    reg,
     kind: template
       ? '模板与样表'
       : initialStage === '我的案例'
@@ -163,13 +143,18 @@ export function Library({
     })
   }
   const put = (next) => update({ ...filter, page: 0, ...next })
+  const tools = useRef(null)
+  const openFile = (doc) =>
+    doc.web ? openOfficial(doc.web) : open(doc.id, doc.folder != null ? doc.name : undefined)
   const [result, error] = useData('search', {
     ...filter,
+    ...(standards && { reg: true, localLibrary: true, kind: '标准与目录' }),
     market,
     examples,
     rev: collection.revision,
   })
   const stageList = Object.entries(pages)
+  const noStandards = standards && !stats.sources.some((source) => source.standards)
   const filterStage = (s) => {
     setStage(s)
     put({ stage: pages[s] })
@@ -182,15 +167,22 @@ export function Library({
     ? '选择工作表直接填写，原版模板和草稿按地区归档。'
     : examples
       ? '按产品或文件名查找本区的申报示例和案例资料。'
-      : reg
-        ? '编号和日期按资料提取。引用前请核对发布机构、适用范围和现行版本。'
-        : '点击文件名打开原件，进入详情可调整分类、关联项目或查看阅读稿。'
+      : standards
+        ? '按标准编号、名称或版本查找本机标准文件与目录。'
+        : '点击文件名打开文件。点击管理图标可调整分类、关联项目或查看阅读稿。'
   return (
     <div className="page">
       <div className="row intro">
         <div className="grow">
           <div className="row region-heading">
-            <h1>{examples ? '申报案例与示例' : names[page]}</h1>
+            {standards ? (
+              <>
+                <ReferenceTitle page={page} go={go} />
+                {standardSwitch}
+              </>
+            ) : (
+              <h1>{examples ? '申报案例与示例' : names[page]}</h1>
+            )}
             <MarketSwitch market={market} changeMarket={switchRegion} />
           </div>
           <p>{summary}</p>
@@ -223,17 +215,34 @@ export function Library({
           </div>
         )}
       </div>
-      {(!template || tab === '原版模板') && (
+      {standards && !noStandards && !filter.page && !filter.q.trim() && result && (
+        <StandardSpotlight
+          title="最近收录" noun="本机标准" icon={Files}
+          items={result.rows.slice(0, 5).map((doc) => ({
+            name: doc.name,
+            tag: doc.ext.toUpperCase(),
+            cover: '本机标准',
+            year: doc.year,
+            heading: doc.code || regions[doc.market],
+            details: <>
+              <span>{doc.source}</span>
+              {doc.year && <span>版本年份 {doc.year}</span>}
+              {doc.flag && <span className="warning">{doc.flag}</span>}
+            </>,
+            action: doc.web ? '官网原文' : '打开文件',
+            open: () => openFile(doc),
+          }))}
+          more={() => tools.current.scrollIntoView({ block: 'start' })}
+        />
+      )}
+      {!noStandards && (!template || tab === '原版模板') && (
         <OriginBar
-          market={market}
-          go={go}
           filter={filter}
           put={put}
           collection={collection}
           manage={manage}
-          reg={reg}
           stats={stats}
-          template={template}
+          localOnly={template || standards}
         />
       )}
       {template && (
@@ -247,7 +256,12 @@ export function Library({
           }}
         />
       )}
-      {template && tab === '我的草稿' ? (
+      {noStandards && !error ? (
+        <div className="md-tile empty">
+          <p>当前市场暂无标准文件</p>
+          <button className="link" onClick={manage}>前往知识库添加标准文件夹 →</button>
+        </div>
+      ) : template && tab === '我的草稿' ? (
         <div className="md-tile scroll">
           <table>
             <thead>
@@ -288,7 +302,7 @@ export function Library({
               placeholder="找表单，如风险分析、设计输入"
             />
             <select value={stage} onChange={(e) => filterStage(e.target.value)}>
-              {['全部', ...Object.keys(pages), '法规标准'].map((k) => (
+              {['全部', ...Object.keys(pages), '标准'].map((k) => (
                 <option key={k}>{k}</option>
               ))}
             </select>
@@ -335,13 +349,13 @@ export function Library({
         </>
       ) : (
         <>
-          <div className="tools row">
+          <div className="tools row" ref={tools}>
             <SearchBox
               value={filter.q}
               set={(q) => put({ q })}
               placeholder={
-                reg
-                  ? '编号、法规或指南，如 ' + marketQueries[market][0]
+                standards
+                  ? '标准编号或名称，如 ' + standardQueries[market][0]
                   : '文件名、目录或关键词，用空格分隔'
               }
             />
@@ -368,7 +382,7 @@ export function Library({
                 ))}
               </select>
             )}
-            {!reg && !template && (
+            {!standards && !template && (
               <select
                 aria-label="类型"
                 value={filter.kind}
@@ -404,13 +418,14 @@ export function Library({
               <option value="">全部来源</option>
               {stats.sources
                 .filter((t) => {
+                    if (standards && !t.standards) return false
                   if (filter.origin === 'mine')
                     return ['personal', 'fixed'].includes(t.origin)
                   return !filter.origin || filter.origin === t.origin
                 })
                 .map((t) => (
                   <option key={t.origin + t.label} value={t.label}>
-                    {sourceLabel(t.label, market)}
+                      {standards ? t.label : sourceLabel(t.label, market)}
                   </option>
                 ))}
             </select>
@@ -420,51 +435,26 @@ export function Library({
                 update({
                   q: '',
                   stage: pages[page],
-                  reg,
                   kind: template ? '模板与样表' : '',
                   page: 0,
                 })
-                if (reg) setTab('全部')
               }}
             >
               重置
             </button>
           </div>
           <div className="row between">
-            {reg ? (
-              <>
-                <Tabs
-                  items={regOptions}
-                  value={tab}
-                  set={(v) => {
-                    setTab(v)
-                    put({ kind: v === '全部' ? '' : v })
-                  }}
-                />
+            {standards ? (
+              <div className="row">
                 {market === 'NMPA' && stats.fixed > 0 && (
-                  <>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={!!filter.officialText}
-                        onChange={(e) =>
-                          put({ officialText: e.target.checked })
-                        }
-                        disabled={
-                          filter.origin === 'enterprise' || !!filter.folder
-                        }
-                      />
-                      官网正文
-                    </label>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={!!filter.link}
-                        onChange={(e) => put({ link: e.target.checked })}
-                      />
-                      有关联案例
-                    </label>
-                  </>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!filter.link}
+                      onChange={(e) => put({ link: e.target.checked })}
+                    />
+                    有关联案例
+                  </label>
                 )}
                 <label className="check">
                   <input
@@ -474,7 +464,7 @@ export function Library({
                   />
                   有版本提示
                 </label>
-              </>
+              </div>
             ) : (
               <div className="row">
                 {pages[page]?.split(',').map((id) => (
@@ -527,8 +517,8 @@ export function Library({
                 <thead>
                   <tr>
                     <th>文件名称</th>
-                    <th>{reg ? '编号 / 版次' : '资料类型'}</th>
-                    <th>{reg && stats.sizes.cases ? '报告提及' : '来源'}</th>
+                    <th>{standards ? '编号 / 版次' : '资料类型'}</th>
+                    <th>{standards && stats.sizes.cases ? '报告提及' : '来源'}</th>
                     <th>文件格式</th>
                     <th>操作</th>
                   </tr>
@@ -537,11 +527,7 @@ export function Library({
                   {result?.rows.map((d) => (
                     <tr key={d.id}>
                       <td className="file">
-                        <button
-                          onClick={() =>
-                            d.web ? openOfficial(d.web) : open(d.id)
-                          }
-                        >
+                        <button onClick={() => openFile(d)}>
                           {d.name}
                         </button>
                         {d.web && d.origin === 'fixed' && (
@@ -557,19 +543,17 @@ export function Library({
                             {d.source}　{d.published}
                           </small>
                         )}
-                        {d.folder && reg && <small>{d.source}</small>}
+                        {d.folder && standards && <small>{d.source}</small>}
                         {market === 'ALL' && regions[d.market] && (
                           <small>{regions[d.market]}</small>
                         )}
                         {d.flag && <small className="warning">{d.flag}</small>}
                       </td>
                       <td>
-                        {reg && d.code
-                          ? d.code + (d.year ? '–' + d.year : '')
-                          : d.kind}
+                        {standards ? (d.code || '—') + (d.year ? '–' + d.year : '') : d.kind}
                       </td>
                       <td>
-                        {reg && stats.sizes.cases ? (
+                        {standards && stats.sizes.cases ? (
                           d.links ? (
                             <button
                               className="link"
@@ -581,7 +565,7 @@ export function Library({
                             '—'
                           )
                         ) : (
-                          sourceLabel(d.source, market)
+                          standards ? d.source : sourceLabel(d.source, market)
                         )}
                       </td>
                       <td>
@@ -602,12 +586,23 @@ export function Library({
                               fill={marked(d.id) ? 'currentColor' : 'none'}
                             />
                           </button>
+                          {d.folder != null && (
+                            <button
+                              title="管理文件：调整分类、关联项目和阅读稿"
+                              aria-label="管理文件"
+                              onClick={() => inspect(d.id, filter.full ? filter.q : '')}
+                            >
+                              <Settings2 size={16} />
+                            </button>
+                          )}
                           {!d.web && (
                             <button
                               className="link"
-                              title="调整分类、关联项目和阅读稿"
+                              title={d.folder != null ? '打开文件' : '调整分类、关联项目和阅读稿'}
                               onClick={() =>
-                                inspect(d.id, filter.full ? filter.q : '')
+                                d.folder != null
+                                  ? openFile(d)
+                                  : inspect(d.id, filter.full ? filter.q : '')
                               }
                             >
                               详情
@@ -837,11 +832,11 @@ export function Reader({
           </>
         )}
         {d.size > 0 && (
-          <button className="md-btn is-small" onClick={() => open(d.id)}>
+          <button className="md-btn is-small" onClick={() => open(d.id, d.folder != null ? d.name : undefined)}>
             打开原件
           </button>
         )}
-        {d.md && (
+        {d.md && d.folder == null && (
           <a href={'/markdown?id=' + d.id} className="md-btn is-small" download>
             <Download size={14} />
             Markdown

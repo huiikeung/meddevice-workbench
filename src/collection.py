@@ -1,7 +1,6 @@
 """Writable catalogue for the user's folders and official device publications."""
 
 import datetime
-import fcntl
 import gzip
 import hashlib
 import html
@@ -24,6 +23,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import archives
 import editions
 import markets
+import nidc
 import regulators
 from documents import (
     FORMATS,
@@ -36,6 +36,7 @@ from documents import (
     official_stages,
     table,
 )
+from file_lock import lock_exclusive
 from locations import CATALOG, DATA, ROOT, SOURCE, STATE
 
 FOLDER_KINDS = {"personal": "个人资料", "enterprise": "企业资料"}
@@ -93,6 +94,7 @@ def init():
                 "ALTER TABLE folders ADD COLUMN scope TEXT NOT NULL DEFAULT 'personal'"
             )
         seed_directory(db)
+        nidc.init(db, store)
         corrected = db.execute("""UPDATE entries SET source='国家药监局 · 行业标准公告',
             meta=json_set(meta,'$.栏目','行业标准公告') WHERE origin='official'
             AND path LIKE 'https://www.nmpa.gov.cn/%/ylqxhybzhgg/%'
@@ -517,7 +519,7 @@ def fetch(url):
 
 
 def fetch_once(url):
-    if not official_url(url) and not any(url == feed[2] for feed in regulators.FEEDS):
+    if not (official_url(url) or nidc.source_url(url) or any(url == feed[2] for feed in regulators.FEEDS)):
         raise ValueError("来源不匹配")
     with build_opener(LocalOnlyRedirect()).open(
         Request(
@@ -723,6 +725,7 @@ def refresh():
     partial = 0
     checked = {}
     added = overseas_updates(checked)
+    added += nidc.refresh(sys.modules[__name__], checked)
     failed.extend(label for label, status in checked.items() if status != "已检查")
     seen = set()
     for label, url in SOURCES.items():
@@ -827,7 +830,7 @@ def update_lock():
     # The desktop server and the user's daily launch agent share one catalogue.
     with CATALOG.with_suffix(".refresh.lock").open("a") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(lock)
         except BlockingIOError:
             yield False
         else:
@@ -962,7 +965,7 @@ def updates(market="NMPA"):
             result.append(item)
         if market == "NMPA":
             if detached(db):
-                return merge_china_editions(result)
+                return nidc.annotate(db, merge_china_editions(result))
             db.execute(
                 "ATTACH DATABASE ? AS curated", (editions.DB.as_uri() + "?mode=ro",)
             )
@@ -971,7 +974,7 @@ def updates(market="NMPA"):
                 FROM curated.fixed f JOIN curated.editions e USING(id) WHERE f.web<>''"""):
                 topic = "法规" if "监督管理条例" in row["name"] else "部门规章"
                 result.append(dict(row, topic=topic))
-            return merge_china_editions(result)
+            return nidc.annotate(db, merge_china_editions(result))
         return result
 
 
@@ -1014,7 +1017,9 @@ def status():
                 "SELECT count(*) FROM curated.fixed WHERE web='' AND review IS NULL AND mode<>'网页存档异常' AND id NOT IN (SELECT id FROM legacy_labels)"
             ).fetchone()[0]
         result["dataPath"] = str(DATA)
-        result["sources"] = SOURCES | regulators.SOURCES
+        result["sources"] = SOURCES | regulators.SOURCES | {
+            "中检院 · " + label: url for label, url in nidc.SOURCES.items()
+        }
         result["chinaLaws"] = archives.CHINA_LAWS
         result["cmde"] = archives.CMDE
         result["kinds"] = KINDS
@@ -1141,6 +1146,36 @@ def apply_labels(folder, labels):
         return {"applied": applied}
 
 
+def choose_folder(scope):
+    title = f"选择{FOLDER_KINDS[scope]}文件夹"
+    if sys.platform == "win32":
+        picker = Path(__file__).with_name("folder_picker.py")
+        command = [sys.executable, "-I", "-X", "utf8", str(picker), title]
+    elif sys.platform == "darwin":
+        command = [
+            "/usr/bin/osascript",
+            "-e",
+            f'POSIX path of (choose folder with prompt "{title}")',
+        ]
+    else:
+        raise ValueError("请在对应资料区粘贴文件夹完整路径。")
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=300,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except OSError as exc:
+        raise ValueError("无法打开选择器，请粘贴文件夹路径。") from exc
+    if result.returncode:
+        if sys.platform == "darwin" and "-128" in result.stderr:
+            return ""
+        raise ValueError("无法打开选择器，请粘贴文件夹路径。")
+    return result.stdout.rstrip("\r\n")
+
+
 def action(data, fixed, workspace=STATE):
     op = data["action"]
     if op == "pdf":
@@ -1155,23 +1190,9 @@ def action(data, fixed, workspace=STATE):
             raise ValueError("请选择个人资料或企业资料")
         path = data.get("path", "").strip()
         if op == "choose":
-            if sys.platform != "darwin":
-                raise ValueError("请在对应资料区粘贴文件夹完整路径。")
-            result = subprocess.run(
-                [
-                    "/usr/bin/osascript",
-                    "-e",
-                    f'POSIX path of (choose folder with prompt "选择{FOLDER_KINDS[scope]}文件夹")',
-                ],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-            if result.returncode:
-                if "-128" in result.stderr:
-                    return status()
-                raise ValueError("无法打开选择器，请粘贴文件夹路径。")
-            path = result.stdout.strip()
+            path = choose_folder(scope)
+            if not path:
+                return status()
         if not path or not Path(path).expanduser().is_absolute():
             raise ValueError("请填写文件夹的完整路径。")
         try:

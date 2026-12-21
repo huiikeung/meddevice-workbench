@@ -1,4 +1,16 @@
 export const markets = { NMPA: '中国 NMPA', FDA: '美国 FDA', EU: '欧盟 EU' }
+export const standardPlatforms = {
+  GB: { name: '国家标准', url: 'https://openstd.samr.gov.cn/bzgk/std/index' },
+  YY: { name: '行业标准', url: 'https://hbba.sacinfo.org.cn/stdList' },
+  DB: { name: '地方标准', url: 'https://dbba.sacinfo.org.cn/stdList' },
+  T: { name: '团体标准', url: 'https://www.ttbz.org.cn/standard.html' },
+}
+export const standardQueries = {
+  NMPA: ['GB 9706.1', 'GB/T 42062', 'GB/T 16886.1', 'YY/T 0287'],
+  FDA: ['ISO 10993', 'IEC 60601', 'ISO 14971', 'IEC 62304'],
+  EU: ['EN ISO 13485', 'EN ISO 14971', 'EN IEC 62304', 'EN ISO 10993'],
+  ALL: ['ISO 14971', 'IEC 60601', 'ISO 13485', 'IEC 62304'],
+}
 export const marketQueries = {
   NMPA: [
     'GB 9706.1',
@@ -9,7 +21,7 @@ export const marketQueries = {
   ],
   FDA: ['510(k)', '21 CFR', '软件', '临床试验', '召回'],
   EU: ['MDR', 'IVDR', 'MDCG', 'PMCF', 'EUDAMED'],
-  ALL: ['ISO 14971', 'IEC 60601', 'ISO 13485', 'IEC 62304'],
+  ALL: standardQueries.ALL,
 }
 
 export const cmdeSearch =
@@ -77,3 +89,13 @@ export const regulatoryLinks = {
       'https://single-market-economy.ec.europa.eu/single-market/goods/european-standards/harmonised-standards_en',
   },
 }
+
+export const standardLinks = {
+  NMPA: {
+    国家标准: standardPlatforms.GB.url,
+    医疗器械标准目录: cmdeServices.医疗器械标准目录查询,
+  },
+  FDA: { 认可标准: regulatoryLinks.FDA.认可标准 },
+  EU: { 协调标准: regulatoryLinks.EU.协调标准 },
+}
+standardLinks.ALL = { ...standardLinks.NMPA, ...standardLinks.FDA, ...standardLinks.EU }

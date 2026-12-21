@@ -1,6 +1,5 @@
 """Read-only source snapshots and version-preserving fixed-library projection."""
 
-import fcntl
 import hashlib
 import json
 import os
@@ -13,6 +12,7 @@ from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
+from file_lock import lock_exclusive
 from locations import DATA, ROOT
 
 DB = DATA / "editions.sqlite"
@@ -467,7 +467,7 @@ def supervise():
         if state["active"] and state["total"] > state["done"] + state["failed"]:
             try:
                 with (DATA / "ocr.lock").open("a") as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    lock_exclusive(lock)
                 with (DATA / "ocr.log").open("a") as log:
                     result = subprocess.run(
                         [str(runtime), str(ROOT / "src/pdf_worker.py")],

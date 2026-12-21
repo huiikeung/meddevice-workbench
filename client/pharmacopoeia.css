@@ -1,0 +1,133 @@
+.pharma-sidebar,
+.sheet:has(.pharma-article) {
+  scrollbar-width: none;
+}
+.pharma-sidebar::-webkit-scrollbar,
+.sheet:has(.pharma-article)::-webkit-scrollbar {
+  display: none;
+}
+.reference-tabs button {
+  padding: 0 18px;
+  font-size: 14px;
+}
+.md-seg[aria-label='标准来源'] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.pharma-volumes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.pharma-volumes .md-tile {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  text-align: left;
+}
+.pharma-volumes .md-tile:hover,
+.pharma-volumes [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--volume-color) 6%, var(--card));
+}
+.pharma-volumes [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--volume-color), var(--dsw-elevation-soft);
+}
+.pharma-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 48px;
+  border-radius: var(--r-md);
+  color: var(--volume-color);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.pharma-volumes strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.pharma-volumes .grow + span {
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pharma-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.pharma-row small {
+  max-width: 40%;
+}
+.pharma-row svg {
+  color: var(--ink3);
+  flex: none;
+}
+.pharma-row:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+.pharma-sidebar {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 18px 18px;
+  background: var(--card);
+}
+.pharma-sidebar header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 15px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.pharma-article img {
+  max-width: 100%;
+  height: auto;
+}
+.md-root .pharma-article a[href] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pharma-article a:not([href]) {
+  color: var(--ink3);
+}
+@container md-main (max-width: 1000px) {
+  .pharma-volumes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pharma-volumes .md-tile {
+    padding: 12px;
+  }
+}
+@container md-main (max-width: 540px) {
+  .pharmacopoeia .query {
+    flex-basis: 100%;
+  }
+  .pharmacopoeia .tools select {
+    flex: 1;
+  }
+  .pharma-volumes .md-tile {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pharma-icon {
+    width: 32px;
+    height: 36px;
+  }
+  .pharma-volumes .grow {
+    flex-basis: calc(100% - 40px);
+  }
+  .pharma-row {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+}

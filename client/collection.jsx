@@ -63,6 +63,7 @@ export function useCollection() {
   return { ...data, load, error }
 }
 const time = (s) => (s ? s.replace('T', ' ').slice(0, 16) : '等待首次同步')
+const folderName = (path) => path?.split(/[\\/]/).pop()
 const scopes = {
   personal: {
     label: '个人资料',
@@ -133,7 +134,7 @@ function FolderSection(props) {
         </form>
       </details>
       {folders.map((f) => {
-        const name = f.path.split('/').pop()
+        const name = folderName(f.path)
         const browse = (region) =>
           go(
             '全库',
@@ -177,7 +178,7 @@ function FolderSection(props) {
           <div className="row">
             <FolderOpen size={16} />
             <b className="grow">
-              {c.legacyPath?.split('/').pop() || '原有知库'}
+              {folderName(c.legacyPath) || '原有知库'}
             </b>
             <small>{fmt(stats.fixed)} 份 · 存量索引</small>
           </div>
@@ -362,15 +363,12 @@ export function SourceManager(props) {
   )
 }
 export function OriginBar({
-  market,
   filter,
   put,
   collection: c,
   manage,
-  reg,
-  go,
   stats,
-  template,
+  localOnly,
 }) {
   const folders = c.folders.filter((f) =>
     ['mine', 'fixed'].includes(filter.origin)
@@ -382,7 +380,7 @@ export function OriginBar({
       <span>资料来源</span>
       {[
         ['', '全部资料'],
-        ...(!template ? [['official', '公共知识库']] : []),
+        ...(!localOnly ? [['official', '公共知识库']] : []),
         ...(stats.fixed || c.folders.some((f) => f.scope === 'personal')
           ? [['mine', '个人资料']]
           : []),
@@ -401,7 +399,6 @@ export function OriginBar({
               source: '',
               folder: '',
               ocr: '',
-              officialText: false,
               link: false,
             })
           }
@@ -433,7 +430,7 @@ export function OriginBar({
             <option value="">全部文件夹</option>
             {filter.origin !== 'enterprise' && stats.fixed > 0 && (
               <option value="fixed">
-                {c.legacyPath?.split('/').pop() || '原有知库'}
+                {folderName(c.legacyPath) || '原有知库'}
               </option>
             )}
             {folders.map((f) => (
@@ -441,19 +438,14 @@ export function OriginBar({
                 {folders.some(
                   (other) =>
                     other.id !== f.id &&
-                    other.path.split('/').pop() === f.path.split('/').pop(),
+                    folderName(other.path) === folderName(f.path),
                 )
                   ? f.path
-                  : f.path.split('/').pop()}
+                  : folderName(f.path)}
               </option>
             ))}
           </select>
         )}
-      {reg && markets[market] && (
-        <button onClick={() => go('法规动态', filter.q, market)}>
-          法规动态 →
-        </button>
-      )}
       <span className="grow" />
       <button className="md-btn" onClick={manage}>
         <FolderPlus size={15} />

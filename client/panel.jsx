@@ -107,8 +107,9 @@ function Desk({ joinSession }) {
       if (op === 'document' && requestId) {
         let opened = false
         try {
-          if (payload?.path?.startsWith('/'))
-            opened = await openSidebar({ path: payload.path }, join.current)
+          const path = payload?.path?.replaceAll('\\', '/')
+          if (path?.startsWith('/') || /^[A-Za-z]:\//.test(path))
+            opened = await openSidebar({ path }, join.current)
         } catch (error) {
           console.warn('无法打开 DSH 文件预览', error.message)
         }

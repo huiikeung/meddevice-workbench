@@ -1,0 +1,151 @@
+.standards .pharma-icon {
+  font-size: 16px;
+  font-weight: 600;
+  height: 42px;
+}
+.standards .standard-types {
+  gap: 6px;
+}
+.pharma-volumes.nidc-lists {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nidc-lists strong {
+  font-size: 15px;
+}
+.nidc-lists .pharma-icon {
+  flex: none;
+}
+.notice-category {
+  color: var(--tint-teal);
+}
+@container md-main (min-width: 921px) {
+  .standard-row.standard-notice {
+    grid-template-columns: 98px 140px 1fr 16px;
+    padding-block: 17px;
+  }
+}
+@container md-main (max-width: 920px) {
+  .pharma-volumes.nidc-lists {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .nidc-lists .md-tile {
+    padding: 8px 12px;
+    flex-wrap: nowrap;
+  }
+  .nidc-lists .grow {
+    flex-basis: 0;
+  }
+  .nidc-lists .pharma-icon {
+    height: 30px;
+    width: 30px;
+  }
+}
+.standard-scope {
+  margin-top: 10px;
+}
+.standard-row {
+  display: grid;
+  grid-template-columns: minmax(165px, 18%) 1fr 82px 104px 104px var(--action-width, 16px);
+  gap: 16px;
+  align-items: center;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.nidc-directory {
+  --action-width: 72px;
+}
+.standard-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 3px;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.standard-head {
+  background: color-mix(in srgb, var(--ink) 3%, var(--card));
+  font-weight: 500;
+}
+.standard-row .badge {
+  justify-self: start;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.standard-row .current {
+  color: var(--tint-teal);
+}
+.standard-row .upcoming {
+  color: var(--tint-amber);
+}
+.standard-row .retired {
+  color: var(--ink3);
+}
+.standard-name,
+.standard-code {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.standard-name small {
+  margin-top: 3px;
+  font-weight: 400;
+}
+.standard-row:hover:not(.standard-head) {
+  background: var(--hover);
+}
+.standard-row:hover .standard-name,
+.standard-row:hover svg {
+  color: var(--accent);
+}
+@container md-main (max-width: 920px) {
+  .standards .standard-head {
+    display: none;
+  }
+  .standard-row {
+    grid-template-columns: 1fr auto auto;
+    gap: 5px 12px;
+    padding: 14px;
+  }
+  .standard-name {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .standard-row > svg,
+  .standard-action {
+    grid-area: 1 / 3;
+  }
+  .standard-issued,
+  .standard-active {
+    font-size: 12px;
+    color: var(--ink3);
+  }
+  .standard-issued::before {
+    content: '发布 ';
+  }
+  .standard-active {
+    grid-column: 2 / -1;
+    max-width: 145px;
+  }
+  .standard-active::before {
+    content: '实施 ';
+  }
+}
+@container md-main (max-width: 540px) {
+  .standards .pharma-volumes strong {
+    font-size: 14px;
+  }
+  .standards .pharma-icon {
+    height: 32px;
+    font-size: 13px;
+  }
+  .standards .tools .query {
+    flex-basis: 100%;
+  }
+  .standards .tools select {
+    flex: 1;
+  }
+}

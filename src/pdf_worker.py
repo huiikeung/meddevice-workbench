@@ -1,6 +1,5 @@
 """One offline worker for the fixed PDF backlog. Checkpoint each recognized page."""
 
-import fcntl
 import json
 import logging
 import os
@@ -13,6 +12,7 @@ import editions
 
 DATA = editions.DATA
 MODEL = Path.home() / ".omlx/models/mlx-community/PaddleOCR-VL-1.8-8bit"
+from file_lock import lock_exclusive
 from locations import SOURCE
 
 
@@ -150,10 +150,11 @@ def main(db):
 if __name__ == "__main__":
     with (DATA / "ocr.lock").open("w") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(lock)
         except BlockingIOError:
             sys.exit(0)
-        os.nice(10)
+        if hasattr(os, "nice"):
+            os.nice(10)
         db = editions.connect()
         try:
             main(db)

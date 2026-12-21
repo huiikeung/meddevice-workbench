@@ -19,13 +19,16 @@ async function ready() {
 }
 export async function start() {
   if (await ready()) return
-  const python =
-    process.env.MEDDEVICE_PYTHON ||
-    ['/opt/homebrew/bin/python3', '/usr/local/bin/python3'].find(existsSync) ||
-    'python3'
+  const windows = process.platform === 'win32'
+  const candidates = windows
+    ? [join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python312', 'python.exe')]
+    : ['/opt/homebrew/bin/python3', '/usr/local/bin/python3']
+  const python = process.env.MEDDEVICE_PYTHON || candidates.find(existsSync) ||
+    (windows ? 'python.exe' : 'python3')
   const child = spawn(python, [join(dir, 'src/server.py')], {
     cwd: dir,
     detached: true,
+    windowsHide: true,
     stdio: 'ignore',
   })
   let error
@@ -45,23 +48,44 @@ export async function start() {
   }
   throw Error('启动超时，请检查端口 4386')
 }
-async function models(ctx) {
+async function providerModels(llm, provider) {
+  // One slow provider should not delay discovery past the panel's 10 s timeout.
+  let timer
+  try {
+    const rows = await Promise.race([
+      llm.listModels(provider.id),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('读取模型超时')), 4000)
+      }),
+    ])
+    return rows.map((m) => ({
+      provider: provider.id,
+      group: provider.name || provider.id,
+      id: m.id,
+      name: m.name || m.id,
+    }))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function models(ctx, providerId) {
   const llm = ctx.get('llm')
   const providers = (await llm?.listProviders()) || []
-  const result = await Promise.allSettled(
-    providers.map(async (p) => {
-      const rows = await llm.listModels(p.id)
-      return rows.map((m) => ({
-        provider: p.id,
-        group: p.name || p.id,
-        id: m.id,
-        name: m.name || m.id,
-      }))
-    }),
-  )
   const current = ctx.get('agentDefaultModel')?.currentSelection()
+  const routes = providerId ? providers.filter((p) => p.id === providerId) : providers
+  const result = await Promise.allSettled(
+    routes.map((provider) => providerModels(llm, provider)),
+  )
+  const available = result.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+  const route = routes.find((p) => p.id === current?.provider)
+  // DSH permits configured models that are absent from the advisory catalog.
+  if (route && current.model && !available.some((m) => m.provider === route.id && m.id === current.model)) {
+    available.unshift({ provider: route.id, group: route.name || route.id, id: current.model, name: current.model })
+  }
   return {
-    models: result.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
+    models: available,
+    incomplete: result.some((r) => r.status === 'rejected') || !!(current?.provider && !route),
     default: current && { provider: current.provider, model: current.model },
   }
 }
@@ -98,7 +122,7 @@ async function handle(ctx, req, res, peer) {
     Buffer.concat(chunks).toString(),
   )
   if (
-    !(await models(ctx)).models.some(
+    !(await models(ctx, provider)).models.some(
       (m) => m.provider === provider && m.id === model,
     )
   )

@@ -87,8 +87,12 @@
   position: absolute;
   inset: var(--md-top) 0 0;
   overflow: auto;
+  scrollbar-width: none;
   padding: 10px 16px 40px;
   overflow-wrap: anywhere;
+}
+.page::-webkit-scrollbar {
+  display: none;
 }
 .intro {
   margin: 2px 0 18px;
@@ -400,6 +404,139 @@
   display: block;
   background: var(--color);
 }
+.board-references {
+  display: grid;
+  gap: 15px;
+}
+.standard-spotlight + .quick > .row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 6px;
+  flex: 1;
+}
+.standard-spotlight + .quick .md-pill {
+  height: 36px;
+  padding: 0 4px;
+  justify-content: center;
+}
+.standard-spotlight + .quick .md-pill:first-child {
+  grid-column: 1 / -1;
+}
+@container md-main (min-width: 920px) {
+  .board-references:has(.standard-spotlight) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(350px, 1fr);
+  }
+}
+.standard-spotlight {
+  container: spotlight / inline-size;
+  background: radial-gradient(ellipse at 0% 75%, color-mix(in srgb, var(--tint-teal) 10%, var(--card)), var(--card) 55%);
+}
+.page > .standard-spotlight {
+  margin-bottom: 15px;
+}
+.standard-spotlight .period-switch {
+  margin-left: 12px;
+}
+.standard-spotlight .md-tile-head small {
+  white-space: nowrap;
+}
+.standard-feature {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 2px 20px 18px 24px;
+}
+.standard-feature .md-b-cover-wrap {
+  width: 76px;
+}
+.md-root .standard-feature .md-b-cover.journal {
+  background: linear-gradient(145deg, #073c42, #04766f 70%, #26a697);
+  padding: 10%;
+  font-size: 12px;
+}
+.standard-feature .journal strong {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.standard-feature .journal strong:before {
+  width: 15px;
+  margin-bottom: 5px;
+}
+.standard-feature .journal span:last-child {
+  font-size: 10px;
+}
+.standard-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  color: var(--tint-teal);
+  font-size: 13px;
+  font-weight: 600;
+}
+.standard-number span {
+  color: var(--tint-amber);
+  font-size: 12px;
+}
+.standard-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 5px 0 7px;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.45;
+  font-size: clamp(16px, 2.4cqw, 20px);
+}
+.standard-title:hover,
+.standard-links .md-pill {
+  color: var(--accent);
+}
+.standard-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  color: var(--ink3);
+  font-size: 12px;
+}
+.standard-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.standard-links .sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+@container spotlight (max-width: 520px) {
+  .standard-spotlight .md-tile-head {
+    padding: 0 8px 0 14px;
+  }
+  .standard-spotlight .period-switch {
+    margin-left: 5px;
+  }
+  .standard-spotlight .period-switch button {
+    padding: 0 7px;
+  }
+  .standard-feature {
+    flex-wrap: wrap;
+    padding: 4px 15px 14px;
+    gap: 10px 16px;
+  }
+  .standard-links {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+@container spotlight (max-width: 340px) {
+  .standard-spotlight .md-tile-head small {
+    display: none;
+  }
+}
 .quick > .row {
   padding: 0 18px 17px;
 }
@@ -549,6 +686,9 @@ tbody tr:hover {
   }
   .library-results tr > :last-child {
     width: 90px;
+  }
+  .library-results tr > :last-child:has([aria-label='管理文件']) {
+    width: 114px;
   }
   .library-results .actions {
     gap: 5px;

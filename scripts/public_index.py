@@ -28,6 +28,8 @@ def build():
         }
     for market, hosts in HOSTS.items():
         for item in collection.updates(market):
+            if item["source"].startswith("中检院 · "):
+                continue  # Distributed in knowledge/nidc.json.gz.
             link = item["web"]
             path = public.get(item["id"])
             if not path:

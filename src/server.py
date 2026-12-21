@@ -4,6 +4,7 @@ import argparse
 import base64
 import contextlib
 import datetime
+import gzip
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import shutil
 import sqlite3
 import subprocess
 import threading
+import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +25,8 @@ import clinical
 import collection
 import editions
 import markets
+import nidc
+import pharmacopoeia
 from locations import DATA, ROOT, SOURCE, STATE
 
 FIELDS = "d.id,d.name,d.kind,d.source,d.stage,d.ext,d.code,d.year,d.flag,d.mode,d.links,d.reg,d.review,d.size,d.origin,d.folder,d.published,d.manual,d.web,d.copies,d.market"
@@ -96,7 +100,9 @@ def overview(db, market=None):
         )
     result["sources"] = series(
         db,
-        "SELECT source AS label, origin,count(*) AS n FROM summary GROUP BY source,origin ORDER BY n DESC",
+        """SELECT source AS label, origin, count(*) AS n,
+        sum(kind='标准与目录' AND origin<>'official') AS standards
+        FROM summary GROUP BY source,origin ORDER BY n DESC""",
     )
     result["counts"] = [
         db.execute(
@@ -601,7 +607,14 @@ class Handler(BaseHTTPRequestHandler):
                 "Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename)
             )
         self.end_headers()
-        self.wfile.write(payload)
+        # Pace loopback responses on Windows to avoid stalls in HTTP filters.
+        chunk_size = 32768
+        if os.name == "nt":
+            for offset in range(0, len(payload), chunk_size):
+                self.wfile.write(payload[offset : offset + chunk_size])
+                time.sleep(0.005)
+        else:
+            self.wfile.write(payload)
 
     def original(self, f):
         with f.open("rb") as stream:
@@ -698,6 +711,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({}, 403)
         if path == "/api/collection":
             return self.send(collection.status())
+        if path == "/api/standards":
+            with gzip.open(ROOT / "knowledge/device-standards.json.gz", "rb") as file:
+                return self.send(file.read())
+        if path == "/api/standard-notices":
+            with collection.connection() as db:
+                rows = nidc.notices(db)
+            return self.send(rows)
+        if path == "/api/pharmacopoeia":
+            try:
+                return self.send(pharmacopoeia.browse(q))
+            except FileNotFoundError:
+                folder = pharmacopoeia.DIRECTORY
+                return self.send({"error": f"请将 yd2025 插件的 data 目录内的文件复制到 {folder}"}, 404)
+            except KeyError:
+                return self.send({"error": "药典未收录该条目。"}, 404)
         if path == "/api/updates":
             return self.send(collection.updates(q.get("market", "NMPA")))
         if path == "/api/models":

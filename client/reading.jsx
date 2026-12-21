@@ -1,5 +1,22 @@
 import React, { useMemo, useRef, useEffect } from 'react'
-import { Md } from './common.jsx'
+import { Empty, Md, useData } from './common.jsx'
+
+export function FilePreview({ id }) {
+  const [doc, error] = useData('doc', { id })
+  useEffect(() => {
+    if (doc) document.title = doc.name
+  }, [doc])
+  if (!doc) return <Empty err={error} loading />
+  return (
+    <main className="file-preview">
+      {doc.md ? (
+        <ReadingPage doc={doc} text={doc.md} font={16} query="" />
+      ) : (
+        <Empty err={'当前无法在浏览器中预览「' + doc.name + '」'} />
+      )}
+    </main>
+  )
+}
 
 const chapter = /^第[一二三四五六七八九十百零〇\d]+[章节编]/
 const article =

@@ -235,6 +235,18 @@
 .sheet:has(.reading-page) .tabs {
   margin: 8px 0;
 }
+.file-preview {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px 20px;
+  background: var(--card);
+  scrollbar-width: none;
+}
+.file-preview::-webkit-scrollbar {
+  display: none;
+}
 .reading-page {
   margin: 32px auto 80px;
   max-width: 790px;

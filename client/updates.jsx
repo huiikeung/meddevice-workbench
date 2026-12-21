@@ -47,12 +47,15 @@ const filters = {
     '行业标准',
     '政策解读',
     '监管工作',
+    '中检院',
     '办事大厅',
   ],
   FDA: ['法规文件', '公告通告', '指导原则', '安全警示', '监管工作'],
   EU: ['法规文件', '公告通告', '指导原则', '行业标准', '监管工作'],
 }
 const colors = {
+  法规政策: 'blue',
+  公告通知: 'teal',
   审评报告: 'blue',
   共性问题: 'violet',
   临床评价路径推荐: 'teal',
@@ -68,6 +71,7 @@ const colors = {
 }
 const periods = { 日: '今日', 周: '本周', 月: '本月' }
 const lawTopics = ['全部文件', '法规', '部门规章', '规范性文件', '工作文件']
+const nidcTopics = ['全部动态', '法规政策', '公告通知']
 const reviewTopics = [
   '指导原则',
   '临床评价路径推荐',
@@ -76,6 +80,7 @@ const reviewTopics = [
   '交流园地',
 ]
 function category(item) {
+  if (item.source.startsWith('中检院 · ')) return item.channel
   if (item.topic) return '法规文件'
   if (item.kind === '指导原则与指南') return '指导原则'
   if (item.channel === '行业标准公告' || item.kind === '标准与目录')
@@ -387,6 +392,7 @@ function UpdateRow({ item, visit, marked, bookmark, ideate, ideas }) {
         </button>
         {item.excerpt && <p>{item.excerpt}</p>}
         <small>
+          {item.nidc && <span>中检院{item.category && ' · ' + item.category}</span>}
           {item.indexedFrom && <span>器审中心 · {item.indexedFrom}</span>}
           {conflicting && <span>原表同一链接对应多个问题</span>}
           {item.status && <span>{item.status}</span>}
@@ -587,6 +593,17 @@ function ClinicalPaths({ query, visit }) {
   )
 }
 
+function nidcSection(records, topic) {
+  const rows = []
+  for (const item of records) {
+    if (!item.nidc) continue
+    const channel = topic === '全部动态' ? Object.keys(item.nidc)[0] : topic
+    const entry = item.nidc[channel]
+    if (entry) rows.push({ ...item, ...entry, channel, source: '中检院 · ' + entry.category })
+  }
+  return rows.sort((a, b) => b.published.localeCompare(a.published))
+}
+
 function MarketFeed(props) {
   const { collection: c, market, marked, visit } = props
   const [items, error] = useData(
@@ -597,16 +614,20 @@ function MarketFeed(props) {
   const [filter, setFilter] = useState('全部')
   const [topic, setTopic] = useState('')
   const laws = market === 'NMPA' && filter === '法规文件'
+  const nidc = filter === '中检院'
   const review = filter === '审评科学'
   const hall = filter === '办事大厅'
   const clinical = review && topic === '临床评价路径推荐'
   const forum = review && topic === '交流园地'
-  const sectionUrl = laws
-    ? c.chinaLaws?.[topic] ||
+  let sectionUrl = c.cmde?.[topic]
+  if (nidc) {
+    sectionUrl = c.sources['中检院 · ' + topic] || 'https://www.nidc.org.cn/index.html'
+  } else if (laws) {
+    sectionUrl = c.chinaLaws?.[topic] ||
       (topic === '工作文件'
         ? 'https://www.nmpa.gov.cn/xxgk/fgwj/gzwj/index.html'
         : 'https://www.cmde.org.cn/flfg/index.html')
-    : c.cmde?.[topic]
+  }
   const [year, setYear] = useState('')
   const [period, setPeriod] = useState(null)
   const [query, setQuery] = useState(
@@ -617,7 +638,7 @@ function MarketFeed(props) {
   const [source, setSource] = useState('')
   const words = query.trim().toLowerCase().split(/\s+/)
   const records = items || []
-  const section = records.filter((item) => {
+  const section = nidc ? nidcSection(records, topic) : records.filter((item) => {
     const selected = review ? topic : filter
     if (selected !== '全部' && selected !== category(item)) return false
     return !laws || topic === '全部文件' || (item.topic || '工作文件') === topic
@@ -638,6 +659,8 @@ function MarketFeed(props) {
       item.excerpt,
       item.number,
       item.source,
+      item.channel,
+      item.nidc && '中检院',
       item.status,
     ]
       .join(' ')
@@ -682,6 +705,7 @@ function MarketFeed(props) {
           value={filter}
           set={(next) => {
             if (next === '审评科学') navigate(next, reviewTopics[0])
+            else if (next === '中检院') navigate(next, nidcTopics[0])
             else if (market === 'NMPA' && next === '法规文件')
               navigate(next, lawTopics[0])
             else navigate(next)
@@ -735,10 +759,10 @@ function MarketFeed(props) {
           />
         )}
       </div>
-      {(laws || review) && (
+      {(laws || review || nidc) && (
         <div className="row cmde-topics">
           <Tabs
-            items={laws ? lawTopics : reviewTopics}
+            items={nidc ? nidcTopics : laws ? lawTopics : reviewTopics}
             value={topic}
             set={(next) => navigate(filter, next)}
           />
@@ -750,7 +774,7 @@ function MarketFeed(props) {
           )}
           {sectionUrl && (
             <button className="link" onClick={() => visit({ web: sectionUrl })}>
-              {laws && topic !== '全部文件' ? '药监局' : '器审中心'}官网{' '}
+              {nidc ? '中检院' : laws && topic !== '全部文件' ? '药监局' : '器审中心'}官网{' '}
               <ArrowUpRight size={13} />
             </button>
           )}

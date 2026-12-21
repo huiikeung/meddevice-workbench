@@ -386,7 +386,7 @@
 .layer[inert] {
   pointer-events: none;
 }
-@container md-main (max-width:1350px) {
+@container md-main (max-width:1400px) {
   .md-nav .nav-divider {
     margin: 0 1px;
   }

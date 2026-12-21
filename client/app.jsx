@@ -28,6 +28,7 @@ import {
 import { Ideas, IdeaEditor } from './ideas.jsx'
 import {
   Assistant,
+  embedded,
   ModelDialog,
   openDocument,
   openOfficial,
@@ -43,21 +44,26 @@ import {
   Modal,
   names,
   pages,
+  standardPage,
   useData,
   Pill,
   MarketSwitch,
   regions,
   regionOfProject,
 } from './common.jsx'
-import { markets, marketQueries } from './regulatory-links.js'
+import { markets, standardLinks, standardPlatforms, standardQueries } from './regulatory-links.js'
 import { forms, formsFor, Draft, Project, blank } from './forms.jsx'
 import { Cases, Reports } from './cases.jsx'
 import { Reader, Library } from './library.jsx'
+import { FilePreview } from './reading.jsx'
 import { useCollection, SourceManager } from './collection.jsx'
 import { useClassification } from './classification.jsx'
 import collectionStyle from './collection.css'
 import { Updates } from './updates.jsx'
 import updatesStyle from './updates.css'
+import { Pharmacopoeia, DrugEntry } from './pharmacopoeia.jsx'
+import pharmacopoeiaStyle from './pharmacopoeia.css'
+import { BoardStandards, Standards } from './standards.jsx'
 
 function Clock() {
   const [now, set] = useState(new Date())
@@ -100,7 +106,7 @@ function Latest({ stats, select, go, market, open, manage }) {
   const view = () => {
     if (reports) select(c.id)
     else if (c.web) openOfficial(c.web, market)
-    else open(c.id)
+    else open(c.id, c.name)
   }
   return (
     <section className="md-tile md-b-latest">
@@ -321,6 +327,8 @@ const colors = [
 ]
 function Board(props) {
   const { stats, projects, drafts, go, fill, project, bookmarks } = props
+  const showStandards = ['NMPA', 'ALL'].includes(props.market)
+  const standardCount = stats.sources.reduce((n, s) => n + s.standards, 0)
   const shortcuts = [
     forms[3],
     ...formsFor(props.market),
@@ -416,6 +424,49 @@ function Board(props) {
           </section>
         </div>
       </div>
+      <div className="board-references">
+        {showStandards && <BoardStandards today={props.collection.today} go={go} />}
+        <div className="md-tile quick">
+          <div className="md-tile-head">
+            <h2>药典标准库</h2>
+            {standardCount > 0 && (
+              <span className="md-tile-meta">本机标准 {fmt(standardCount)} 份</span>
+            )}
+            <span className="grow" />
+            <button className="sub" onClick={() => go(standardPage)}>
+              全部标准 ↗
+            </button>
+          </div>
+          <div className="row">
+            <button className="md-pill" onClick={() => go('药典标准库')}>
+              <BookOpen size={13} />中国药典 2025
+            </button>
+            {showStandards
+              ? Object.entries(standardPlatforms).map(([family, platform]) => (
+                  <button
+                    className="md-pill"
+                    key={family}
+                    onClick={() => go(standardPage, '', { family })}
+                  >
+                    {platform.name}
+                  </button>
+                ))
+              : standardCount > 0
+                ? standardQueries[props.market].map((q) => (
+                    <button className="md-pill" key={q} onClick={() => go(standardPage, q)}>
+                      <Search size={13} />
+                      {q}
+                    </button>
+                  ))
+                : Object.entries(standardLinks[props.market]).map(([name, url]) => (
+                    <button className="md-pill" key={url} onClick={() => openOfficial(url)}>
+                      {name}
+                      <ArrowUpRight size={13} />
+                    </button>
+                  ))}
+          </div>
+        </div>
+      </div>
       <div className="stages">
         {Object.entries(pages).map(([k, v], i) => {
           const data = stats.phases[v],
@@ -450,32 +501,6 @@ function Board(props) {
             </button>
           )
         })}
-      </div>
-      <div className="md-tile quick">
-        <div className="md-tile-head">
-          <h2>法规与标准</h2>
-          <span className="md-tile-meta">
-            {fmt(stats.sizes.regs)} 份
-            {stats.sizes.linked > 0 &&
-              ' · ' + stats.sizes.linked + ' 份有关联案例'}
-          </span>
-          <span className="grow" />
-          <button className="sub" onClick={() => go('法规标准')}>
-            浏览全部 ↗
-          </button>
-        </div>
-        <div className="row">
-          {marketQueries[props.market].map((q) => (
-            <button
-              className="md-pill"
-              key={q}
-              onClick={() => go('法规标准', q)}
-            >
-              <Search size={13} />
-              {q}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   )
@@ -528,7 +553,7 @@ function Projects({
             {(p.files || [])
               .filter((d) => p.refs.includes(d.id))
               .map((d) => (
-                <button className="ref" key={d.id} onClick={() => open(d.id)}>
+                <button className="ref" key={d.id} onClick={() => open(d.id, d.name)}>
                   {d.name}
                 </button>
               ))}
@@ -557,7 +582,7 @@ const destinations = [
   '法规动态',
   '需求与问题',
   ...Object.keys(pages),
-  '法规标准',
+  '药典标准库',
   '案例',
   '模板',
   '项目',
@@ -567,6 +592,7 @@ function initialPage() {
   try {
     const value = decodeURIComponent(location.hash.slice(1))
     if (value === '灵感') return '需求与问题'
+    if (value === '法规标准' || value === standardPage) return standardPage
     if ([...destinations, '全库'].includes(value)) return value
   } catch {}
   return '大屏'
@@ -598,7 +624,7 @@ function App() {
     if (
       libraryView?.filter &&
       page !== '模板' &&
-      page !== '法规标准' &&
+      page !== standardPage &&
       !summaries[next].types.some((t) => t.label === libraryView.filter.kind)
     ) {
       libraryView.filter.kind = ''
@@ -635,6 +661,7 @@ function App() {
     return () => window.removeEventListener('focus', sync)
   }, [collection.catalogRevision])
   const { page } = route
+  const activePage = page === standardPage ? '药典标准库' : page
   const go = (page, query = '', initialStage, target = market) => {
     views([])
     if (page === '法规动态') {
@@ -649,7 +676,8 @@ function App() {
   const close = () => views((v) => v.slice(0, -1)),
     push = (item) => views((v) => [...v, item])
   const inspect = (id, q = '', tab) => push({ type: 'reader', id, q, tab })
-  const open = (id) => openDocument(id).catch((error) => fail(error.message))
+  const open = (id, filename) =>
+    openDocument(id, filename).catch((error) => fail(error.message))
   const select = (id, page, q) => push({ type: 'reports', ids: [id], page, q }),
     compare = (ids) => push({ type: 'reports', ids })
   const edit = (d) =>
@@ -753,6 +781,14 @@ function App() {
     libraryView: route.libraryView,
     initialStage: route.initialStage,
     inspect,
+    readEntry: (id) => {
+      if (embedded) {
+        const url = new URL('/', location.origin)
+        url.searchParams.set('pharmacopoeia', id)
+        return openOfficial(url.href)
+      }
+      push({ type: 'pharmacopoeia', id })
+    },
     stats,
     go,
     open,
@@ -777,6 +813,8 @@ function App() {
   const Content =
     {
       大屏: Board,
+      药典标准库: Pharmacopoeia,
+      [standardPage]: Standards,
       法规动态: Updates,
       需求与问题: Ideas,
       案例: market === 'NMPA' && stats?.years.length ? Cases : Library,
@@ -796,7 +834,7 @@ function App() {
       }
     >
       <style>
-        {styles + css + inspiration + extra + collectionStyle + updatesStyle}
+        {styles + css + inspiration + extra + collectionStyle + updatesStyle + pharmacopoeiaStyle}
       </style>
       <div className="md-ambient">
         <i />
@@ -808,11 +846,11 @@ function App() {
           <nav className="md-nav">
             {destinations.map((k) => (
               <React.Fragment key={k}>
-                {['法规动态', '调研', '法规标准'].includes(k) && (
+                {['法规动态', '调研', '药典标准库'].includes(k) && (
                   <span className="nav-divider" aria-hidden="true" />
                 )}
                 <button
-                  className={k === page ? 'is-on' : ''}
+                  className={k === activePage ? 'is-on' : ''}
                   onClick={() => go(k)}
                   aria-label={k}
                 >
@@ -915,6 +953,8 @@ function App() {
             <IdeaEditor {...props} initial={item.initial} />
           ) : item.type === 'reader' ? (
             <Reader {...props} item={item} />
+          ) : item.type === 'pharmacopoeia' ? (
+            <DrugEntry id={item.id} close={close} />
           ) : item.type === 'reports' ? (
             <Reports {...props} item={item} />
           ) : item.type === 'draft' ? (
@@ -942,7 +982,7 @@ function App() {
                 <div className="row ref" key={b.id}>
                   <button
                     className="grow link"
-                    onClick={() => (b.web ? openOfficial(b.web) : open(b.doc))}
+                    onClick={() => (b.web ? openOfficial(b.web) : open(b.doc, b.name))}
                   >
                     {b.name}
                   </button>
@@ -1006,4 +1046,16 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const params = new URLSearchParams(location.search)
+const entryId = params.get('pharmacopoeia')
+const fileId = params.get('file')
+createRoot(document.getElementById('root')).render(
+  entryId || fileId ? (
+    <div className="md-root">
+      <style>{styles + css + collectionStyle + pharmacopoeiaStyle}</style>
+      {entryId ? <DrugEntry id={entryId} /> : <FilePreview id={fileId} />}
+    </div>
+  ) : (
+    <App />
+  ),
+)

@@ -16,7 +16,7 @@ import { api, Modal, Md, useData, SearchBox, regions } from './common.jsx'
 import { newIdea } from './ideas.jsx'
 import { marketQueries } from './regulatory-links.js'
 
-const embedded =
+export const embedded =
   window.parent !== window && new URLSearchParams(location.search).has('dsh')
 function parentOrigin() {
   if (!embedded) return null
@@ -67,18 +67,35 @@ function harness(op, payload, signal) {
     window.parent.postMessage({ requestId, op, payload }, hostOrigin)
   })
 }
-export async function openDocument(id) {
-  const resolve = (sidebar) => api('open', {}, { id, sidebar })
-  let target = await resolve(embedded)
+const browserFormats = new Set([
+  'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'md', 'markdown', 'html', 'htm',
+])
+
+function filePreviewUrl(id, filename) {
+  const url = new URL('/', location.origin)
+  const ext = filename.split('.').pop().toLowerCase()
+  if (browserFormats.has(ext)) {
+    url.pathname = '/original'
+    url.searchParams.set('id', id)
+    if (ext === 'pdf') url.hash = 'toolbar=0'
+  } else {
+    url.searchParams.set('file', id)
+  }
+  return url.href
+}
+
+export async function openDocument(id, filename) {
+  // Open during the user click so the browser retains its tab-opening gesture.
+  if (!embedded && filename) return openOfficial(filePreviewUrl(id, filename))
+  const target = await api('open', {}, { id, sidebar: true })
   if (target.web) return openOfficial(target.web)
-  if (target.path) {
+  if (target.path && embedded) {
     const result = await harness('document', { path: target.path }).catch(
       () => null,
     )
     if (result?.opened) return
-    target = await resolve(false)
   }
-  if (target.url) window.open(target.url, '_blank', 'noopener,noreferrer')
+  return openOfficial(filePreviewUrl(id, target.path || filename || ''))
 }
 export async function openOfficial(url, market) {
   if (!['http:', 'https:'].includes(new URL(url).protocol)) return
@@ -120,14 +137,14 @@ async function harnessModels() {
       name: '跟随默认 · ' + selected.name,
     })
   }
-  if (!list.length) throw Error('请先在 DSH 中配置可用模型，再刷新列表。')
-  return list
+  if (!list.length) throw Error('等待 DSH 提供可用模型，将自动重试。')
+  return { models: list, incomplete: data.incomplete }
 }
 
 async function localModels() {
   const data = await api('models')
   if (data.error) throw Error(data.error)
-  return data.models
+  const models = data.models
     .filter((m) => !m.cloud)
     .map((m) => ({
       ...m,
@@ -135,7 +152,7 @@ async function localModels() {
       group: 'Ollama · 本机',
       name: m.id,
     }))
-    .concat(local)
+  return { models: [...models, local], incomplete: models.length === 0 }
 }
 
 export function useModels() {
@@ -143,46 +160,62 @@ export function useModels() {
     [key, choose] = useState(() => localStorage.getItem(preference) || ''),
     [loading, load] = useState(true),
     [message, msg] = useState('')
-  const pending = useRef(false)
-  async function refresh() {
-    if (pending.current) return
-    pending.current = true
-    load(true)
-    try {
-      set(await (embedded ? harnessModels() : localModels()))
-      msg('')
-    } catch (error) {
-      set(embedded ? [] : [local])
-      msg(error.message)
-    } finally {
-      pending.current = false
-      load(false)
-    }
-  }
+  const refresh = useRef(null)
   useEffect(() => {
-    refresh()
-    if (embedded) {
-      window.addEventListener('focus', refresh)
-      return () => window.removeEventListener('focus', refresh)
+    let live = true
+    let pending = false
+    let timer
+    let delay = 1000
+    async function connect(background = false) {
+      if (pending || !live) return
+      clearTimeout(timer)
+      if (background && document.hidden) return
+      pending = true
+      if (!background) load(true)
+      let retry = true
+      try {
+        const result = await (embedded ? harnessModels() : localModels())
+        if (!live) return
+        set(result.models)
+        retry = result.incomplete
+        msg(!embedded && retry ? 'Ollama 暂无本机对话模型，将自动重试。' : '')
+      } catch (error) {
+        if (!live) return
+        set(embedded ? [] : [local])
+        msg(embedded ? error.message : '未连接本机 Ollama，服务启动后将自动连接。')
+      } finally {
+        pending = false
+        if (live) {
+          load(false)
+          if (retry) timer = setTimeout(resume, delay)
+          delay = retry ? Math.min(delay * 2, 30000) : 1000
+        }
+      }
+    }
+    const resume = () => connect(true)
+    refresh.current = () => connect()
+    connect()
+    window.addEventListener('focus', resume)
+    window.addEventListener('online', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      live = false
+      clearTimeout(timer)
+      window.removeEventListener('focus', resume)
+      window.removeEventListener('online', resume)
+      document.removeEventListener('visibilitychange', resume)
     }
   }, [])
   const model =
     models.find((m) => m.key === key) ||
     models[0] ||
-    (embedded
-      ? {
-          ...disconnected,
-          name: message.includes('配置可用模型')
-            ? '选择 DSH 模型'
-            : disconnected.name,
-        }
-      : local)
+    (embedded ? disconnected : local)
   return {
     model,
     models,
     loading,
     message,
-    refresh,
+    refresh: () => refresh.current?.(),
     pick(m) {
       choose(m.key)
       localStorage.setItem(preference, m.key)

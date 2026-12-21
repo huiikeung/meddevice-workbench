@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 export const fmt = (n) => n.toLocaleString('en-US')
+export const standardPage = '药典标准库/标准'
 export const regions = { ...markets, ALL: '全部市场' }
 export const projectMarkets = {
   NMPA: '中国',
@@ -59,7 +60,8 @@ export const names = {
   模板: '模板中心',
   案例: '审评案例',
   项目: '我的项目',
-  法规标准: '法规、标准与指导原则',
+  药典标准库: '药典标准库',
+  [standardPage]: '标准',
 }
 export async function api(path, args = {}, body) {
   const query = new URLSearchParams(

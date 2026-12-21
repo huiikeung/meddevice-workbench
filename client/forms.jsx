@@ -12,7 +12,7 @@ import {
   ShadingType,
 } from 'docx'
 import { Plus, Trash2 } from 'lucide-react'
-import { projectMarkets, regionOfProject, regions } from './common.jsx'
+import { projectMarkets, regionOfProject, regions, standardPage } from './common.jsx'
 export const forms = [
   [
     '竞品调研表',
@@ -55,7 +55,7 @@ export const forms = [
   ],
   [
     '适用标准清单',
-    '法规标准',
+    '标准',
     '标准编号|标准名称|产品适用条款|版本状态|官方来源|核验日期',
   ],
   [
@@ -639,7 +639,9 @@ export function Project({
                           leave(() => {
                             const f = forms.find((x) => x.title === ref)
                             if (f) fill(f, p.id, region)
-                            else go('法规标准', ref, undefined, region)
+                            else if (/指导原则|MDSW|IVDR/.test(ref))
+                              go('法规动态', ref, region)
+                            else go(standardPage, ref, undefined, region)
                           })
                         }
                       >
